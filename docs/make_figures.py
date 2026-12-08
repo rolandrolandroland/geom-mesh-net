@@ -1,4 +1,4 @@
-"""Generate the figures used by the experiment walkthroughs in ``docs/``.
+"""Generate the figures used by the README and the experiment walkthroughs in ``docs/``.
 
 Every figure is drawn from a committed results file so the documentation can be
 rebuilt without rerunning any experiment. Where a figure needs the raw feature
@@ -14,6 +14,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.ticker import PercentFormatter
 
 from geom_mesh_net import paths
 from geom_mesh_net.simulation.parameters import PARAMETER_NAMES
@@ -44,9 +45,9 @@ plt.rcParams.update({
 })
 
 
-def save(fig, name):
-    fig.tight_layout()
-    fig.savefig(OUT / name, dpi=150, bbox_inches="tight")
+def save(fig, name, dpi=150, **layout):
+    fig.tight_layout(**layout)
+    fig.savefig(OUT / name, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     print(f"  wrote {OUT / name}")
 
@@ -335,6 +336,71 @@ def figure_rho_b():
     save(fig, "e7_rho_b.png")
 
 
+# --------------------------------------------------------------------------
+# README: the first-screen figure
+# --------------------------------------------------------------------------
+
+READABLE_NAMES = {
+    "rho_c": "In-cluster concentration",
+    "rho_b": "Matrix concentration",
+    "cr": "Mean cluster radius",
+    "rb": "Radius spread",
+}
+
+
+def figure_readme():
+    """Calibrated everywhere, and honest where the data are weak.
+
+    Left: how often the stated 90% interval contained the true value, over the
+    ten-fold cross-validation of 1,000 simulated patterns (``calibration.json``).
+    Right: how much the data narrowed each estimate, ``1 - posterior sd / prior
+    sd``, on the 100 held-out test patterns (``fit_metadata.json``).
+    """
+    posterior = INFERENCE / "posterior"
+    calibration = json.loads((posterior / "calibration.json").read_text())
+    coverage = calibration["all_patterns"]["coverage"]["0.90"]
+    marginals = json.loads((posterior / "fit_metadata.json").read_text())["marginals"]
+
+    rows = np.arange(len(PARAMETER_NAMES))[::-1]  # first parameter on top
+    covered = [100 * coverage[name] for name in PARAMETER_NAMES]
+    narrowed = [100 * marginals[name]["contraction"] for name in PARAMETER_NAMES]
+    dot = dict(s=90, color=ACCENT, edgecolor="white", linewidth=1.6, zorder=3)
+    title = dict(loc="left", fontsize=11.5, fontweight="semibold")
+
+    with plt.rc_context({"font.size": 11}):
+        fig, (left, right) = plt.subplots(1, 2, figsize=(9.6, 3.4), sharey=True)
+
+        left.axvline(90, color=FAINT, lw=1.2, zorder=1)
+        left.text(90.4, rows.max() + 0.55, "stated level", color=FAINT,
+                  fontsize=9.5, va="center")
+        left.scatter(covered, rows, **dot)
+        left.set_xlim(80, 100)
+        left.set_title("How often the stated 90% interval\ncontained the true value",
+                       **title)
+
+        right.hlines(rows, 0, narrowed, color=ACCENT, lw=1.6, zorder=2)
+        right.scatter(narrowed, rows, **dot)
+        right.set_xlim(0, 100)
+        spread = PARAMETER_NAMES.index("rb")
+        right.annotate(f"{narrowed[spread]:.0f}%: barely constrained, yet its\n"
+                       "interval is still calibrated",
+                       xy=(narrowed[spread], rows[spread]), xytext=(10, 0),
+                       textcoords="offset points", va="center", fontsize=9.5)
+        right.set_title("How much the data narrowed\neach estimate", **title)
+
+        for ax in (left, right):
+            ax.xaxis.set_major_formatter(PercentFormatter(decimals=0))
+            ax.grid(axis="y", visible=False)
+            ax.tick_params(axis="y", length=0)
+            for side in ("top", "right", "left"):
+                ax.spines[side].set_visible(False)
+        left.set_yticks(rows, [READABLE_NAMES[name] for name in PARAMETER_NAMES])
+        left.tick_params(axis="y", labelcolor=INK)
+        left.set_ylim(-0.6, rows.max() + 0.9)
+
+        save(fig, "readme_calibration.png", dpi=200, w_pad=3)
+
+
 if __name__ == "__main__":
     print("Generating walkthrough figures")
     figure_k_radius_scan()
@@ -343,4 +409,5 @@ if __name__ == "__main__":
     figure_ablation()
     figure_augmentation()
     figure_rho_b()
+    figure_readme()
     print("done")
