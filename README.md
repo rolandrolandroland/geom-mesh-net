@@ -38,27 +38,63 @@ staged experiments with gates stated in advance
 [Full write-up](README_detailed.md) ·
 [Method paper (*Ultramicroscopy*, 2023)](https://doi.org/10.1016/j.ultramic.2023.113687)
 
-## The problem
+## Three questions
 
 Atom probe tomography reconstructs a small volume of material as a point cloud:
 one point per detected atom, labelled by element. Solute atoms often gather into
-nanoscale clusters, and three properties of those clusters matter to a materials
-scientist: the solute concentration inside them, the concentration left in the
-surrounding matrix, and their size distribution.
+nanoscale clusters. The detector records only a fraction of the atoms, and a
+single solute atom could belong to a cluster or to the matrix around it, so
+structure has to be read from many labels at once.
 
-Standard practice computes spatial summary functions (*G*, *F*, *K* and the
-guest-to-host cross-*G*), compares them with a random baseline, and argues that
-clustering is present. That establishes *whether* structure exists. It does not
-deliver the parameters, or any error bars, because the likelihood of an observed
-point cloud has no closed form.
+The project asks three questions of such a cloud, each more detailed than the
+last. All three are posed on simulations whose truth is known, so every answer
+is scored against it.
+
+| Question | The answer is | Status, on simulations |
+| --- | --- | --- |
+| [1. What are the clusters like?](#1-what-are-the-clusters-like) | Calibrated ranges for their concentrations and size | **Answered.** The 90% intervals hold the truth 88–92% of the time |
+| [2. Where exactly is the solute?](#2-where-exactly-is-the-solute) | A probability of solute at every location | **Answered.** A neural field beats tuned smoothing in 48 of 52 cells with room to improve |
+| [3. Can that map measure a physical constant?](#3-can-that-map-measure-a-physical-constant) | Each particle's radius and surface concentration, then the constant | **Open.** The law improves the map, but the constant needs the true radii |
+
+### 1. What are the clusters like?
+
+Three properties matter: the solute concentration inside the clusters, the
+concentration left in the surrounding matrix, and the clusters' sizes. Standard
+practice computes spatial summary functions (*G*, *F*, *K* and the guest-to-host
+cross-*G*), compares them with a random baseline, and argues that clustering is
+present. That establishes *whether* structure exists. It does not deliver the
+parameters, or any error bars, because the likelihood of an observed point cloud
+has no closed form.
 
 This project treats the question as simulation-based inference. It simulates
 point clouds whose parameters are known, summarizes each one, and trains a model
 to return the posterior distribution of the parameters given the summaries.
-Because the truth is known for every simulated pattern, the posterior's error bars
-can be checked against it.
+
+### 2. Where exactly is the solute?
+
+The answer here is a field: the probability that each location holds a solute
+atom. Practitioners estimate it by kernel smoothing. On real data there is no
+truth to score such a map against, so this project replays the simulator to get
+the exact field. It then scores smoothing, and a neural field fitted to one
+cloud's recorded atoms, against it.
+
+### 3. Can that map measure a physical constant?
+
+A second simulator adds physics. Solute in the matrix diffuses around each
+precipitate, and smaller precipitates hold a higher surface concentration: the
+Gibbs–Thomson effect. Its strength, the capillary length, is a material
+constant. Reading it from a point cloud needs each particle's radius and the
+concentration at its surface, so this question depends on finding the particles
+accurately.
+
+Imposing the diffusion law improves the map, but the capillary length comes out
+right only when the true particle geometry is supplied. Fitting the geometry
+together with the law does not yet converge, so this track is paused until the
+deployment track's first release ships.
 
 ## How it works
+
+### Parameter inference
 
 ```mermaid
 flowchart LR
@@ -87,6 +123,25 @@ flowchart LR
    simulation-based calibration (SBC) and interval coverage, cross-validated over
    all 1,000 patterns. The calibration claim belongs to the ensemble; a single flow
    covers less often.
+
+### Field reconstruction
+
+1. **An exact yardstick.** [`oracle.py`](geom_mesh_net/fields/oracle.py) replays
+   the simulator's labelling to give every atom its exact probability of being
+   solute.
+2. **A frozen benchmark.** Test patterns are thinned to the atoms a detector
+   would record at 10%, 37% or 80% efficiency. Splits, strata and masks are
+   frozen and checksummed before the stages run.
+3. **Baselines.** [`baselines.py`](geom_mesh_net/fields/baselines.py) provides a
+   constant guess and two kernel smoothers: one with a single bandwidth, the
+   standard atom probe method, and one whose bandwidth adapts to local solute
+   density. Each is tuned by cross-validated log loss.
+4. **A neural field.** [`implicit.py`](geom_mesh_net/neural/implicit.py) fits an
+   MLP on random Fourier features of position to one pattern's recorded atoms.
+   Its settings were fixed on development cells before any test cell was fitted.
+5. **Scoring.** Each method sees only the recorded atoms and is scored on the
+   atoms the detector missed, by its excess log loss per atom over the exact
+   field.
 
 ## Quickstart
 
@@ -212,6 +267,24 @@ coverages were 90.4%, 89.4%, 89.0% and 87.9%, in the order above.
   detection efficiency, by under 0.007 nats per atom. It is also better
   calibrated, with a median expected calibration error of 0.0046 against 0.0233
   and 0.0137 for the smoothers ([E19](docs/experiments/E19_fourier_field.md)).
+
+### Physics from the field
+
+- **The law helps prediction.** Fitting the diffusion law's constants around the
+  detected particles beat an unconstrained network on matrix prediction in 31 of
+  36 correctly specified test cells ([E17](docs/experiments/E17_physics_fit.md)).
+- **The capillary length needs accurate radii.** Its median error was 3.49 times
+  the Cramér–Rao bound, against a gate limit of 2, so Gate 5.2 failed. The
+  screening length passed at 1.71. With the true geometry supplied, the
+  capillary length's error fell to 0.84 times the bound
+  ([E17](docs/experiments/E17_physics_fit.md)).
+- **Wrong physics is mostly caught.** The acceptance rule rejected 61 of 72
+  deliberately misspecified cases while accepting 24 of 36 correct ones
+  ([E17](docs/experiments/E17_physics_fit.md)).
+- **A soft physics penalty failed first.** A physics-informed network's penalty
+  favoured an almost flat field at the wrong constants, by 3 to 144 times the
+  most the labels could gain over a constant
+  ([E16](docs/experiments/E16_soft_pinn.md)).
 
 ## Limitations
 
