@@ -19,9 +19,7 @@ docs/guides/trained_models/
 
 # Training checkpoints and figures
 experiments/neural_field/checkpoints
-deprecated_code/checkpoints/
-deprecated_code/tester_scripts/checkpoints
-deprecated_code/tester_scripts/checkpoints_old
+deprecated_code/
 
 # Large experiment artifacts: per-pattern feature grids, targets, masks,
 # predictions and checkpoints. Regenerate with
@@ -96,3 +94,8 @@ experiments/inference/posterior_random_centres/*.npz
 # E21 fresh datasets, neural checkpoints and per-evaluation fit traces.
 # Compact manifests, study reports and preserved executable sources stay tracked.
 experiments/reconstruction/results/e21_artifacts/
+
+# Personal reading and presentation material: generated reports, PDFs and slides,
+# and the narrative development history. Not part of the package.
+/output/
+/docs/guides/development_history.md

@@ -401,7 +401,6 @@ docs/
   experiments/                    one walkthrough per experiment
   guides/                         introductory explanatory documents and notebook
   figures/                        figures used by this README and the walkthroughs
-deprecated_code/                  superseded scripts, kept for reference
 data/                             1,000 simulated patterns (gitignored, ~5 GB)
 data_random_centres/              the same parameters with random cluster centres (gitignored, ~5 GB)
 data_diffusion/                   Stage 5 patterns: separated precipitates in a diffusion field (gitignored, ~0.8 GB)
