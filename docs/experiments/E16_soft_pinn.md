@@ -344,7 +344,6 @@ that form of it.
 | `experiments/reconstruction/pilot/check_soft_pinn.py` | the experiment |
 | `experiments/reconstruction/pilot/results/soft_pinn.json` | every fit's settings, trajectory and scores; the fixed-constant comparisons; the references |
 | `docs/figures/e16_*.png` | Figures 1–4 |
-| `worksheets/E16_soft_pinn/` | worksheet and solutions (gitignored) |
 
 ## Reproduce
 
