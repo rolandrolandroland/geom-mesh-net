@@ -1,6 +1,6 @@
 # Geom Mesh Net — project roadmap
 
-*Status and scientific-claim review as of 29 October 2026.*
+*Status as of 7 December 2026; scientific-claim review as of 29 October 2026.*
 
 Geom Mesh Net asks two questions of a labelled 3D point pattern of the kind atom
 probe tomography produces:
@@ -12,17 +12,23 @@ probe tomography produces:
 2. **Reconstruction.** Where is the solute? The answer is a continuous estimate of
    each atom's probability of being a solute atom, scored against an exact oracle.
 
-The two tracks share the cluster simulator, the spatial-statistics library and the
-data. They also share one rule: every stage has a pass/fail gate, stated before
-the stage runs.
+The two research tracks share the cluster simulator, the spatial-statistics
+library and the data. They also share one rule: every stage has a pass/fail gate,
+stated before the stage runs.
 
-This page is the overview. The detail, including every gate definition and
-correction, lives in the two track roadmaps:
+A third track, **deployment**, will turn the inference result into a public tool:
+a packaged predictor behind an API and a web app, checked on fresh simulations.
+It is planned and not started.
+
+This page is the overview. The research detail, including every gate definition
+and correction, lives in the two track roadmaps:
 
 - [`experiments/inference/ROADMAP.md`](experiments/inference/ROADMAP.md)
 - [`experiments/reconstruction/ROADMAP.md`](experiments/reconstruction/ROADMAP.md)
 
-Where this page and a track roadmap disagree, the track roadmap governs.
+Where this page and a track roadmap disagree, the track roadmap governs. The
+deployment track has no roadmap of its own: its plan is
+[Track 3](#track-3--deployment) below.
 
 | | |
 | --- | --- |
@@ -30,8 +36,8 @@ Where this page and a track roadmap disagree, the track roadmap governs.
 | Pattern size | 216,000 atoms in a 60³ domain |
 | Spatial-summary features | 14 |
 | Physical parameters | 4 |
-| Experiment walkthroughs | 17 (E1–E11 and E15–E20 in `docs/experiments/`) |
-| Tests | 395 |
+| Experiment walkthroughs | 19 (E1–E11 and E15–E21 in `docs/experiments/`; E21 has two) |
+| Tests | 631 |
 
 ---
 
@@ -40,15 +46,15 @@ Where this page and a track roadmap disagree, the track roadmap governs.
 | Track | Status | Headline | Next |
 | --- | --- | --- | --- |
 | Inference | Stages 0–4 **passed**, on both lattice and random centres | 90% credible intervals cover the truth 88–92% of the time for all four parameters | `rho_b`'s rank bias, the one open calibration issue |
-| Reconstruction | Stages 0–2 and 5.1 **passed**; 5.2 **failed**; Stage 4 pilot **failed promotion** | E19's Fourier field improves prediction; E20 connects it to particle detection and the joint physics fit, but its frozen detector misses more particles than the Gaussian reference | Compare Gaussian and Fourier boundary estimates using the same candidate particles on fresh development cases; specify Stage 5.3 separately |
+| Reconstruction | Stages 0–2 and 5.1 **passed**; 5.2 **failed**; Stage 4 pilot **failed promotion**; E21 **paused** | E19's Fourier field improves prediction; E20 connects it to particle detection and the joint physics fit, but its frozen detector misses more particles than the Gaussian reference; E21's constrained fit does not converge once geometry is released | Paused until the deployment track's first release ships; then the geometry fit's convergence |
+| Deployment | **Planned**, not started | A public tool for the inference result: a versioned predictor behind an API and a web app, benchmarked on fresh simulations and stress-tested under a simulator shift | Step 0: the README's first screen, a CI workflow and a project page |
 
 ---
 
 ## Shared foundation
 
 **Cluster simulator** (`geom_mesh_net/simulation/clustersim.py`). It works, and a
-seeded generator writes all four parameters. One problem was found in it this
-week: cluster centres come from a subsampled cubic lattice (see
+seeded generator writes all four parameters. Its cluster centres come from a subsampled cubic lattice (see
 [Across both tracks](#across-both-tracks)).
 
 **Spatial-statistics library** (`geom_mesh_net/statistics/`). This computes the
@@ -168,6 +174,15 @@ exact oracle.* Roadmap:
   Leaving radii and interior shape unknown widens a local Fisher SD reference by 7% to 29%
   (E18), but that reference omits unknown centres and differs from the generating interface
   model. It does not establish full-fit precision or distinguish every source of error.
+- **The constrained geometry fit does not converge yet** (E21, 30 October and
+  2 November 2026). E21 implements a fitter constrained to feasible geometry, and a
+  comparison of Gaussian and Fourier boundary estimates on one fixed list of
+  detected precipitates. Its preflights produced no converged fits. A staged
+  diagnosis then converged all four fits on a small exact-model control and all
+  three observed fits with the geometry held fixed, but none of the 15 observed fits
+  that released radii or centres. The comparison has not run, and the confirmation
+  and reserved-test data remain unopened. The work is paused (see
+  [What is not done](#what-is-not-done)).
 
 ### Stages
 
@@ -178,13 +193,76 @@ exact oracle.* Roadmap:
 | 2 — A field fitted to one pattern | does a Fourier-feature network beat B1 and B2? | beat both in ⅔ of headroom cells; close ≥ 20% of B1's gap | **passed** (2026-09-22): 48 of 52 cells, 68% of the gap closed (E19) |
 | 3 — A field trained across simulations | does a learned prior beat any per-pattern estimator? | on test headroom cells | planned (extension) |
 | 4 — Fields to precipitates | do fields find precipitates better than current practice? | beat maximum separation and DBSCAN on F1 and radius error | E20 diffusion pilot implemented; **failed promotion** (2026-10-15); full Gate 4 remains untested |
-| 5 — Physics-informed field | does a governing equation help? | Gates 5.1 and 5.2 | 5.1 passed (2026-09-16); 5.2 **failed** (2026-09-17) on the capillary length, after the physics-informed network was replaced by the exact law |
+| 5 — Physics-informed field | does a governing equation help? | Gates 5.1 and 5.2 | 5.1 passed (2026-09-16); 5.2 **failed** (2026-09-17) on the capillary length, after the physics-informed network was replaced by the exact law; the joint geometry fit proposed as 5.3 waits on a fitter that converges (E21, **paused**) |
 | 6 — Position blur in the loss | does modelling the blur recover the sharp field? | Gate 6 | optional |
 | 7 — Rendering and write-up | — | — | planned (core) |
 
 **Schedule.** The five-week core is Stages 0, 1, 2, 5 and 7. The extension,
 weeks 6–9, is Stages 3, 4 and 6. A failed gate shortens the schedule rather than
 extending it.
+
+---
+
+## Track 3 — Deployment
+
+*Turn the inference result into a public tool for one question: given this
+simulated 3D point pattern, which cluster properties can be inferred with useful
+precision, and which would need more evidence before being reported?* Planned, not
+started. This section is the plan.
+
+### The first release
+
+- **Scope.** Global inference on three to five supplied, held-out simulated
+  patterns. Raw uploads, real instrument data and new models are later questions.
+- **A packaged CPU predictor.** All five ensemble members, exported as tensor-only
+  weights with a manifest: ordered feature and parameter names, units, prior bounds,
+  normalisation, the `stage1` preset, architecture, source revision and checksum.
+  For each parameter it returns the median and central 90% interval of 2,000
+  posterior samples, the prior interval for comparison, and an out-of-range score.
+  The score says how unusual the input is, not how accurate the answer is.
+- **An API and a web app.** A FastAPI service in a Docker container on Google Cloud
+  Run, and a Streamlit app that calls it, falls back to the in-process predictor,
+  and says which one answered. A visitor picks a case, rotates the point cloud,
+  estimates the four properties, compares them with the prior, and only then
+  reveals the simulation's truth.
+- **Validation of the frozen release**, reported apart from the historical
+  cross-validation: 200 fresh lattice-centre patterns scored against a prior-only
+  baseline, and a stress test on random-centre patterns. The random-centre set
+  reuses historical parameter draws, so the stress test is not independent
+  validation.
+
+### Steps
+
+Hours are hands-on estimates and exclude unattended simulation.
+
+| Step | Work | Finish when | Hours |
+| --- | --- | --- | ---: |
+| 0 | README first screen (pitch, one figure, headline numbers), status table under a research log, GitHub About box, a first CI workflow, `deprecated_code/` removed, a project page (Quarto on GitHub Pages) | the first screen shows the pitch, figure and numbers; CI is green on `main`; the project page loads over HTTPS | 6–10 |
+| 1 | A one-sentence visitor task and a release checklist, with a usability target set before testing | someone can be given the task and scored on it | 1–2 |
+| 2 | The replay of held-out pattern 2 as a regression test, with `build_config(preset="stage1")` explicit | the research path reproduces the archived result, and one command checks a single-case reference | 2–4 |
+| 3 | An export script, a release bundle and manifest, `geom_mesh_net/inference/predict.py`, and a Mahalanobis out-of-range score with its threshold fixed in advance | a fresh environment reproduces the reference from released assets only | 4–7 |
+| 3b | A FastAPI service (`/health`, `/version`, `/cases`, `/predict`) in a Docker container, with one structured log line per request | `docker run` serves `/predict` and reproduces the reference | 4–8 |
+| 4 | Three to five held-out cases with distinct teaching value, display subsamples, and truth stored apart | the cases travel with the app, and truth cannot leak into a prediction | 3–5 |
+| 5 | The Streamlit app: select, estimate, compare with the prior, reveal the truth | the full flow works locally, with and without the API | 4–6 |
+| 6 | Benchmark the frozen release on 200 fresh lattice-centre patterns against a prior-only baseline, procedure written first | every displayed result traces to its denominator, version, generator settings and baseline | 4–7 + compute |
+| 6b | Stress-test the frozen release on random-centre patterns: coverage, widths and the out-of-range flag rate | the shifted cohort sits beside the fresh benchmark, with the threshold and the date it was fixed | 3–6 + compute |
+| 7 | Clean-clone tests and CI for the bundle, predictor, API, app flow and container | the same command passes on macOS and on the Linux runner, and the container builds in CI | 3–6 |
+| 8 | Deploy the API to Cloud Run from tagged releases and the app to Streamlit Community Cloud; measure cold and warm latency; rehearse rollback | both run publicly, latency is measured, and the last working version of each can be restored | 4–7 |
+| 9 | A permanent project page: the question, a static figure, one measured finding and a link to the live demo | a reader reaches a result in one click and working inference in two | 1–3 |
+| 10 | Watch one researcher use it, make one change, and repeat the task | one observed session and one change it prompted | 2–4 |
+
+**41–75 hands-on hours** in all. Step 0 ships first. A public preview can follow
+steps 1–5 and 3b, with the historical results labelled as historical.
+
+**Scope guard.** E21's geometry fit (items 3 and 4 under
+[What is not done](#what-is-not-done)) is paused until the first release ships, and
+the README's research log will mark it "paused (open problem)".
+
+**After the release.** A learned point-cloud encoder, such as a Set Transformer or a
+graph network over the points, trained end to end with the flow on a GPU and compared
+with the 14 hand-crafted features on accuracy, coverage and simulation budget. Steps
+6 and 6b supply fixed evaluation sets. It generalises the learned summary for `rb`
+in [Across both tracks](#across-both-tracks) to all four parameters.
 
 ---
 
@@ -244,41 +322,64 @@ by how much it changes what the project can claim.
 
 ### Now
 
-1. **Separate particle detection from boundary estimation.** The E20 pilot now
+1. **Deployment step 0: the repository's first screen, CI and a project page.**
+   A README that opens with a one-line pitch, one figure and the headline numbers,
+   with the status table moved under a research log; the GitHub About box; a first
+   GitHub Actions workflow running the test suite; `deprecated_code/` removed; and
+   a project page. Every later step, and every reader, benefits.
+2. **Deployment steps 1–3b: one reproducible prediction from a clean environment,
+   served from a container.** Turn the replay of held-out pattern 2 into a
+   regression test with the `stage1` preset set explicitly, then package all five
+   ensemble members with a manifest. The checkpoint's `state_dict` key holds only
+   the first member, and serving it alone would drop the ensemble that makes the
+   coverage claim correct. The remaining steps follow the order in
+   [Track 3](#track-3--deployment).
+
+### Paused until the first deployment release ships
+
+E21 implemented the first part of both items below, then stopped at its numerical
+prerequisite: no fit that releases the geometry has converged. Resuming starts from
+the boundary-tolerance and nonsmooth-objective issues its staged diagnosis identified.
+
+3. **Separate particle detection from boundary estimation.** The E20 pilot now
    connects the Fourier field to measured particles and the joint physics fit. Its
    frozen detector loses particles despite improving field prediction. The next
    controlled comparison should retain the Gaussian detector's candidate locations
    and compare Gaussian and Fourier boundary/radius estimates on that same list,
    followed by the same joint fitter. Specify low-signal fallback and failure rules
-   first, use fresh development cases, and keep E20's reserved test unopened. This
-   is a proposed experiment, not an established improvement.
-2. **Stage 5.3: the joint geometry fit, with a gate.** E18's evidence is eight
+   first, use fresh development cases, and keep E20's reserved test unopened. E21
+   implements this comparison but has not run it, because its fitter does not yet
+   converge (item 4). It is a proposed experiment, not an established improvement.
+4. **Stage 5.3: the joint geometry fit, with a gate.** E18's evidence is eight
    development patterns at one efficiency with one degenerate fit among them.
    E20 additionally exposes fitted sphere overlaps even from separated starting
-   geometries. A new fitter version should maintain feasible geometry throughout
+   geometries. E21's constrained fitter does not yet converge once geometry is
+   released: 0 of 15 observed fits in its staged diagnosis, against 3 of 3 with
+   the geometry fixed. A fitter version should maintain feasible geometry throughout
    optimization, retain bound checks, and define complete-case acceptance and
    alternative-field controls before testing. It still needs parameter uncertainty
    and recovery validation; E20's numerical validity flags do not supply them.
-   The current fitter remains an experimental synthetic-data baseline, with probability
-   clipping and no separation constraint during optimization. Follow the
+   The historical fitter (E18, E20) remains an experimental synthetic-data
+   baseline, with probability clipping and no separation constraint during
+   optimization. Follow the
    [detailed implementation plan](docs/guides/physics_inference_implementation_plan.md)
    for the correctness, feasibility, controlled-comparison and uncertainty stages.
 
 ### Then
 
-3. **`rho_b` rank bias.** Mean normalised rank is 0.478 against 0.500, and it
+5. **`rho_b` rank bias.** Mean normalised rank is 0.478 against 0.500, and it
    correlates −0.137 with `rb`. Width, shrinkage, capacity and sample size have
    been ruled out; confounding with `rb` is the remaining hypothesis.
-4. **A posterior on rapt-faithful features.** Refit the flow with missing K
+6. **A posterior on rapt-faithful features.** Refit the flow with missing K
    features imputed and flagged, or with censoring encoded explicitly ("peak beyond
    r"). Dropping incomplete rows keeps only 35% of patterns, mostly small clusters.
-5. **Paper ranges or documented deviation.** Decide whether to regenerate data at
+7. **Paper ranges or documented deviation.** Decide whether to regenerate data at
    the paper's ranges (radius 2–6.5, background 0–0.035, guest fraction 0.051,
    with blur), or keep this dataset and document the difference.
-6. **Recheck the `cr` learning-curve drift** with the robust width ratio. The
+8. **Recheck the `cr` learning-curve drift** with the robust width ratio. The
    reported drift from 1.03 to 1.24 used the estimator later shown to be dominated
    by two patterns. About 10 minutes.
-7. **Reconstruction Stage 5.** Done. Stage 5.1, the diffusion-field simulator, passed on
+9. **Reconstruction Stage 5.** Done. Stage 5.1, the diffusion-field simulator, passed on
    2026-09-16 (E15). Stage 5.2 failed on 2026-09-17 (E16, E17): the law, imposed exactly,
    predicts the matrix and exposes violations, but detected radii bias the capillary length.
    Development work after the gate (E18) improves some estimates by fitting centres, but its
@@ -289,17 +390,17 @@ by how much it changes what the project can claim.
 
 ### Later, or separate
 
-8. **`Rddm`.** Ablation gives +0.149 ± 0.144, which resolves nothing either way.
-   The real fix is a per-pattern K radius.
-9. **F estimator parity.** Needs spatstat's C source to close the last 0.014–0.028.
-10. **Reconstruction extension.** Stage 3 (learned prior), the full Stage 4
+10. **`Rddm`.** Ablation gives +0.149 ± 0.144, which resolves nothing either way.
+    The real fix is a per-pattern K radius.
+11. **F estimator parity.** Needs spatstat's C source to close the last 0.014–0.028.
+12. **Reconstruction extension.** Stage 3 (learned prior), the full Stage 4
     comparison beyond E20's diffusion pilot, and optionally Stage 6 (blur).
-11. **Ten thousand simulations.** No longer needed for `rho_b`. Still useful for
+13. **Ten thousand simulations.** No longer needed for `rho_b`. Still useful for
     rare structures and for the 11 features Stage 4 could not resolve. Features
     survive 90% thinning, so patterns can be stored at a tenth the size (E6).
-12. **Free `pcp`.** The overall solute fraction is fixed at 0.1, so it cannot be
+14. **Free `pcp`.** The overall solute fraction is fixed at 0.1, so it cannot be
     inferred. In a real measurement it is a primary unknown.
-13. **Real measured data.** Model-misspecification research, not a next step.
+15. **Real measured data.** Model-misspecification research, not a next step.
 
 ### Housekeeping
 
@@ -309,6 +410,8 @@ by how much it changes what the project can claim.
 - Corrected on 22 September 2026: the single-flow coverage figures quoted in
   `README.md`, the test counts in both READMEs, and §13 of the inference roadmap,
   which listed augmentation as open. `LICENSE` (MIT) was added at the same time.
+- `experiments/reconstruction/ROADMAP.md` does not yet record E21 or its pause; the
+  two E21 walkthroughs are the record.
 
 ---
 
@@ -343,7 +446,7 @@ is recorded in the relevant roadmap rather than overwritten.
 Run from the repository root.
 
 ```bash
-python -m pytest                                                    # 395 tests
+python -m pytest                                                    # 631 tests
 
 # Inference track
 PYTHONPATH=. python scripts/generate_data.py                        # data/, ~8 min
