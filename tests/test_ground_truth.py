@@ -139,7 +139,9 @@ def test_persisted_theta_matches_a_fresh_replay():
     theta = replay_factory_draws()
     expected = np.column_stack([theta[name] for name in PARAMETER_NAMES])
     assert stored.shape == (FACTORY_N_SIMS, 4)
-    np.testing.assert_array_max_ulp(stored, expected, maxulp =1)
+    # apple silicon numpy fuses the multiply-add in uniform, while x86-64 linux rounds twice
+    # real drift would be much bigger than 1 ULP
+    np.testing.assert_array_max_ulp(stored, expected, maxulp=1)
 
 
 @needs_ground_truth
