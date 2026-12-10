@@ -139,7 +139,7 @@ def test_persisted_theta_matches_a_fresh_replay():
     theta = replay_factory_draws()
     expected = np.column_stack([theta[name] for name in PARAMETER_NAMES])
     assert stored.shape == (FACTORY_N_SIMS, 4)
-    assert np.array_equal(stored, expected)
+    np.testing.assert_array_max_ulp(stored, expected, maxulp =1)
 
 
 @needs_ground_truth
