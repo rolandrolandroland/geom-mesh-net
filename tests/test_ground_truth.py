@@ -95,6 +95,22 @@ def test_verify_replay_accepts_an_exact_match():
     assert checks["pcp"]["value"] == pytest.approx(FACTORY_PCP)
 
 
+def test_verify_replay_gate_allows_one_ulp():
+    theta = replay_factory_draws()
+    stats = np.zeros((FACTORY_N_SIMS, 9))
+    stats[:, STATS_COLUMNS["rho_c_true"]] = theta["rho_c"]
+    stats[:, STATS_COLUMNS["rho_b_true"]] = theta["rho_b"]
+    stats[:, STATS_COLUMNS["pcp_true"]] = FACTORY_PCP
+
+    column = STATS_COLUMNS["rho_c_true"]
+    stats[0, column] = np.nextafter(stats[0, column], np.inf)     # one value, one ULP up
+
+    checks = verify_replay(theta, stats)
+    assert not checks["rho_c"]["exact"]                           # no longer bit-for-bit
+    assert checks["rho_c"]["max_ulp_diff"] == 1.0                 # off by exactly one step
+    assert checks["rho_c"]["within_one_ulp"]                      # but the gate accepts it
+
+
 # --------------------------------------------------------------------------
 # Against the real dataset, when it is present
 # --------------------------------------------------------------------------
@@ -111,16 +127,18 @@ needs_ground_truth = pytest.mark.skipif(
 
 
 @needs_data
-def test_replay_reproduces_the_saved_parameters_exactly():
-    """The Stage 0 gate. Exact equality, not approximate.
+def test_replay_matches_the_saved_parameters_within_one_ulp():
+    """The Stage 0 gate. Allow 1 ULP difference.
 
-    These are the same float64 draws from the same seeded generator, so any
-    nonzero difference means the draw sequence changed.
+    These are the same float64 draws from the same seeded generator, but they
+    can differ by 1 ULP between machines that round ``uniform`` differently.
+    A changed draw sequence would differ by many orders of magnitude more, so
+    it still fails.
     """
     stats = np.load(DATA_DIR / "pattern_stats.npy")
     checks = verify_replay(replay_factory_draws(), stats)
-    assert checks["rho_c"]["max_abs_diff"] == 0.0
-    assert checks["rho_b"]["max_abs_diff"] == 0.0
+    assert checks["rho_c"]["within_one_ulp"]
+    assert checks["rho_b"]["within_one_ulp"]
 
 
 @needs_data
@@ -139,7 +157,9 @@ def test_persisted_theta_matches_a_fresh_replay():
     theta = replay_factory_draws()
     expected = np.column_stack([theta[name] for name in PARAMETER_NAMES])
     assert stored.shape == (FACTORY_N_SIMS, 4)
-    assert np.array_equal(stored, expected)
+    # apple silicon numpy fuses the multiply-add in uniform, while x86-64 linux rounds twice
+    # real drift would be much bigger than 1 ULP
+    np.testing.assert_array_max_ulp(stored, expected, maxulp=1)
 
 
 @needs_ground_truth

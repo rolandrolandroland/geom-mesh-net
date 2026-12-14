@@ -5,7 +5,8 @@ probe tomography maps a material atom by atom in 3D. Given such a point cloud,
 this project estimates the properties of the nanoscale clusters inside it and
 reports how far to trust each estimate.
 
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+[![tests](https://github.com/rolandrolandroland/geom-mesh-net/actions/workflows/tests.yml/badge.svg)](https://github.com/rolandrolandroland/geom-mesh-net/actions/workflows/tests.yml)
+![Python 3.13+](https://img.shields.io/badge/python-3.13%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
 
 ![Two dot plots of the four cluster parameters. Left: the stated 90% intervals contain the true value between 88% and 92% of the time. Right: the data narrow three of the estimates by 65% to 90%, and the radius spread by only 4%.](docs/figures/readme_calibration.png)
@@ -148,11 +149,9 @@ flowchart LR
 ```bash
 git clone https://github.com/rolandrolandroland/geom-mesh-net.git
 cd geom-mesh-net
-mamba create -n geom_mesh_net python=3.10
-mamba activate geom_mesh_net
-mamba install numpy scipy matplotlib pandas pyvista -c conda-forge
-pip install torch plotly trame trame-vtk trame-vuetify
-pip install -e ".[dev,notebooks]"
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
 python -m pytest -q
 ```
 
