@@ -12,10 +12,13 @@ and draws in a fixed order:
     cr_vec    = rng.uniform(low=3,     high=15,      size=n_sims)
     rb_vec    = rng.uniform(low=0,     high=0.5,     size=n_sims)
 
-Replaying that sequence reproduces ``rho_c`` and ``rho_b`` exactly, which
-certifies the replay and therefore certifies ``cr`` and ``rb`` too. This script
-performs that check and then writes the parameters to disk so that nothing
-downstream ever depends on the replay again.
+Replaying that sequence reproduces ``rho_c`` and ``rho_b``, which certifies the
+replay and therefore certifies ``cr`` and ``rb`` too. On the machine that made
+the dataset the match is bit-for-bit. Elsewhere it can be off by one unit in the
+last place (ULP): numpy's ``uniform`` rounds once on Apple Silicon, where it
+uses a fused multiply-add, and twice on x86-64 Linux. This script performs that
+check and then writes the parameters to disk so that nothing downstream ever
+depends on the replay again.
 
 That matters because the guarantee is fragile: any edit to the order, count or
 distribution of those four draws silently invalidates it, with no error.
@@ -59,19 +62,27 @@ STATS_COLUMNS = {
 def verify_replay(theta, stats):
     """Check replayed values against the two parameters the factory did save.
 
-    Returns a dict of diagnostics. The gate is exact equality: these are the
-    same float64 draws from the same seeded generator, so any nonzero
-    difference means the draw sequence has changed and the replay is void.
+    Returns a dict of diagnostics. The gate, ``within_one_ulp``, allows a gap
+    of one ULP: the draws come from the same seeded generator, but a platform
+    that rounds ``uniform`` differently can change the last bit. A changed draw
+    sequence moves the values by many orders of magnitude more than that, so any
+    larger gap means the replay is void. ``exact`` still records whether the
+    match is bit-for-bit.
     """
     n = len(stats)
     checks = {}
     for name in ("rho_c", "rho_b"):
         saved = stats[:, STATS_COLUMNS[f"{name}_true"]]
         replayed = theta[name][:n]
-        max_abs_diff = float(np.abs(saved - replayed).max())
+        difference = np.abs(saved - replayed)
+        one_ulp = np.spacing(np.maximum(np.abs(saved), np.abs(replayed)))
+        max_ulp_diff = float((difference / one_ulp).max())
+        max_abs_diff = float(difference.max())
         checks[name] = {
             "max_abs_diff": max_abs_diff,
             "exact": max_abs_diff == 0.0,
+            "max_ulp_diff": max_ulp_diff,
+            "within_one_ulp": max_ulp_diff <= 1.0,
         }
     saved_pcp = stats[:, STATS_COLUMNS["pcp_true"]]
     checks["pcp"] = {
@@ -137,9 +148,12 @@ def main():
     gate_passed = True
     for name in ("rho_c", "rho_b"):
         c = checks[name]
-        status = "PASS" if c["exact"] else "FAIL"
-        gate_passed &= c["exact"]
-        print(f"  {name:6s} max abs diff = {c['max_abs_diff']:.3e}   {status}")
+        status = "PASS" if c["within_one_ulp"] else "FAIL"
+        gate_passed &= c["within_one_ulp"]
+        print(
+            f"  {name:6s} max abs diff = {c['max_abs_diff']:.3e}   "
+            f"max ULP diff = {c['max_ulp_diff']:.3g}   {status}"
+        )
     print(
         f"  pcp    constant = {checks['pcp']['constant']} "
         f"at {checks['pcp']['value']}  (not a parameter; excluded from theta)"
@@ -147,12 +161,14 @@ def main():
 
     if not gate_passed:
         raise SystemExit(
-            "\nGATE FAILED. The replayed draws do not match pattern_stats.npy, so "
+            "\nGATE FAILED. The replayed draws differ from pattern_stats.npy by more "
+            "than one ULP, so "
             "scripts/generate_data.py's RNG usage has changed and cr/rb cannot be "
             "trusted. "
             "Regenerate the dataset, writing all four parameters this time."
         )
-    print("\nGate passed: cr and rb from the same replay are exact.\n")
+    print("\nGate passed: the replay matches the saved parameters to within one ULP, "
+          "so cr and rb from the same replay can be trusted.\n")
 
     args.output_dir.mkdir(parents=True, exist_ok=True)
     theta_matrix = np.column_stack([theta[n] for n in PARAMETER_NAMES])
